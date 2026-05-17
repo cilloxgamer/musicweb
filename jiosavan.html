@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CILLOX - Premium 3D Music Experience</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        :root {
+            --primary: #00e5ff;
+            --secondary: #b400ff;
+            --bg-1: #0f0c29;
+            --bg-2: #302b63;
+            --bg-dark: #050505;
+            --glass-bg: rgba(0, 0, 0, 0.6);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --text-main: #ffffff;
+            --text-muted: #a0a0b0;
+            --player-height: 95px;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+        body { background-color: var(--bg-dark); color: var(--text-main); overflow: hidden; height: 100vh; }
+
+        /* === BACKGROUNDS === */
+        #visualizerCanvas { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -4; background: #020202; transition: 0.5s; }
+        #bg-base { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: linear-gradient(45deg, var(--bg-1), var(--bg-2)); z-index: -3; transition: 0.5s; opacity: 0; }
+        #bg-animation-layer { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -2; opacity: 0; pointer-events: none; transition: 0.5s; }
+
+        /* Animations */
+        .anim-gradient { background: linear-gradient(45deg, var(--bg-1), var(--bg-2), var(--primary), var(--secondary)); background-size: 400% 400%; animation: flow 10s infinite; }
+        @keyframes flow { 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
+        .anim-stars { background-image: radial-gradient(2px 2px at 20px 30px, #fff, transparent), radial-gradient(2px 2px at 100px 150px, var(--primary), transparent); background-size: 200px 200px; animation: drift 20s linear infinite; }
+        @keyframes drift { from {transform: translateY(0);} to {transform: translateY(-200px);} }
+
+        /* === LAYOUT === */
+        .app-container { display: flex; height: calc(100vh - var(--player-height)); width: 100%; position: relative; z-index: 10; }
+        
+        .sidebar { width: 260px; background: rgba(10,10,15,0.8); backdrop-filter: blur(20px); border-right: 1px solid var(--glass-border); padding: 20px; display: flex; flex-direction: column; }
+        .logo { font-size: 26px; font-weight: 700; color: var(--primary); margin-bottom: 30px; display: flex; align-items: center; gap: 12px; text-shadow: 0 0 15px var(--primary); }
+        
+        .nav-menu { list-style: none; }
+        .nav-item { padding: 12px 15px; border-radius: 12px; cursor: pointer; transition: 0.3s; display: flex; align-items: center; gap: 15px; color: var(--text-muted); margin-bottom: 8px; }
+        .nav-item:hover, .nav-item.active { background: rgba(255,255,255,0.1); color: white; box-shadow: 0 0 15px rgba(0,229,255,0.2); }
+
+        .main-content { flex: 1; padding: 25px; overflow-y: auto; background: rgba(0,0,0,0.2); }
+        
+        /* Search */
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; }
+        .search-container { flex: 1; max-width: 500px; position: relative; }
+        .search-container input { width: 100%; padding: 12px 20px 12px 45px; border-radius: 30px; background: var(--glass-bg); border: 1px solid var(--glass-border); color: white; outline: none; }
+        .search-container i { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); color: var(--text-muted); }
+
+        .section-title { font-size: 22px; margin: 25px 0 15px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+        .section-title i { color: var(--primary); }
+
+        /* Song Card */
+        .song-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 20px; }
+        .song-card { background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 18px; padding: 12px; cursor: pointer; transition: 0.3s; position: relative; }
+        .song-card:hover { transform: translateY(-8px); border-color: var(--primary); box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+        .card-img { width: 100%; aspect-ratio: 1; border-radius: 12px; object-fit: cover; margin-bottom: 10px; }
+        .card-title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .card-artist { font-size: 12px; color: var(--text-muted); }
+        .fav-card-btn { position: absolute; top: 20px; right: 20px; background: rgba(0,0,0,0.5); border-radius: 50%; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; opacity: 0; transition: 0.3s; border: none; color: white; }
+        .song-card:hover .fav-card-btn { opacity: 1; }
+        .fav-card-btn.active { color: #ff0055; opacity: 1; }
+
+        /* Themes */
+        .themes-section, .fx-section, .about-section { display: none; }
+        .theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 15px; }
+        .theme-card { background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 12px; padding: 10px; cursor: pointer; text-align: center; transition: 0.3s; }
+        .theme-card:hover { border-color: var(--primary); transform: scale(1.05); }
+        .theme-preview { width: 100%; height: 60px; border-radius: 8px; margin-bottom: 8px; }
+
+        /* FX */
+        .fx-card { background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 20px; padding: 30px; max-width: 500px; margin: 0 auto; }
+        .fx-slider { width: 100%; margin: 15px 0 25px; cursor: pointer; -webkit-appearance: none; height: 6px; border-radius: 3px; background: #333; outline: none; }
+        .fx-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; background: var(--primary); border-radius: 50%; box-shadow: 0 0 10px var(--primary); }
+
+        /* Active User Counter in About */
+        .active-users { font-size: 32px; font-weight: 800; color: var(--primary); margin: 20px 0; text-shadow: 0 0 20px var(--primary); }
+
+        /* Player */
+        .player { position: fixed; bottom: 0; left: 0; width: 100%; height: var(--player-height); background: rgba(10,10,15,0.95); backdrop-filter: blur(25px); border-top: 1px solid var(--glass-border); display: flex; justify-content: space-between; align-items: center; padding: 0 25px; z-index: 1000; }
+        .player-info { display: flex; align-items: center; gap: 15px; width: 30%; }
+        .player-img { width: 60px; height: 60px; border-radius: 50%; border: 2px solid var(--primary); animation: spin 10s linear infinite paused; object-fit: cover; }
+        .player-img.playing { animation-play-state: running; }
+        @keyframes spin { to {transform: rotate(360deg);} }
+        .player-like { background: none; border: none; color: var(--text-muted); font-size: 20px; cursor: pointer; transition: 0.3s; }
+        .player-like.active { color: #ff0055; text-shadow: 0 0 10px #ff0055; }
+
+        .player-controls { display: flex; flex-direction: column; align-items: center; width: 40%; }
+        .btn-group { display: flex; align-items: center; gap: 25px; margin-bottom: 8px; }
+        .play-btn { width: 45px; height: 45px; border-radius: 50%; background: var(--primary); color: #000; border: none; display: flex; align-items: center; justify-content: center; font-size: 20px; cursor: pointer; box-shadow: 0 0 15px var(--primary); }
+        
+        .progress-box { width: 100%; display: flex; align-items: center; gap: 10px; font-size: 11px; color: var(--text-muted); }
+        .main-progress { flex: 1; height: 4px; -webkit-appearance: none; background: #333; border-radius: 2px; cursor: pointer; outline: none; }
+        .main-progress::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; background: var(--primary); border-radius: 50%; }
+
+        .player-right { display: flex; align-items: center; justify-content: flex-end; gap: 15px; width: 30%; }
+        .dl-btn { background: none; border: none; color: var(--text-muted); font-size: 20px; cursor: pointer; transition: 0.3s; }
+        .dl-btn:hover { color: var(--primary); }
+
+        .loader { display: none; text-align: center; padding: 50px; }
+        .toast-container { position: fixed; top: 20px; right: 20px; z-index: 9999; }
+        .toast { background: rgba(0,0,0,0.8); border: 1px solid var(--primary); color: white; padding: 12px 20px; border-radius: 10px; margin-bottom: 10px; transform: translateX(150%); transition: 0.4s; backdrop-filter: blur(10px); }
+        .toast.show { transform: translateX(0); }
+    </style>
+</head>
+<body>
+
+    <!-- BG LAYERS -->
+    <canvas id="visualizerCanvas"></canvas>
+    <div id="bg-base"></div>
+    <div id="bg-animation-layer"></div>
+
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo"><i class="fa-solid fa-bolt"></i> CILLOX</div>
+            <ul class="nav-menu">
+                <li class="nav-item active" onclick="nav('home', 0)"><i class="fa-solid fa-house"></i> Home</li>
+                <li class="nav-item" onclick="nav('favs', 1)"><i class="fa-solid fa-heart"></i> Favorites</li>
+                <li class="nav-item" onclick="nav('themes', 2)"><i class="fa-solid fa-palette"></i> Themes</li>
+                <li class="nav-item" onclick="nav('fx', 3)"><i class="fa-solid fa-compact-disc"></i> Audio FX</li>
+                <li class="nav-item" onclick="nav('about', 4)"><i class="fa-solid fa-info-circle"></i> About</li>
+            </ul>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="header">
+                <div class="search-container">
+                    <i class="fa-solid fa-search"></i>
+                    <input type="text" id="searchInput" placeholder="Search for magic..." onkeyup="handleSearch(event)">
+                </div>
+            </header>
+
+            <div class="loader" id="loader"><i class="fa-solid fa-circle-notch fa-spin fa-3x" style="color:var(--primary)"></i></div>
+
+            <!-- Home Section (Recent + Trending) -->
+            <div id="homeSection">
+                <div id="recentWrapper" style="display: none;">
+                    <h2 class="section-title"><i class="fa-solid fa-clock-rotate-left"></i> Recently Played</h2>
+                    <div class="song-grid" id="recentGrid"></div>
+                </div>
+
+                <h2 class="section-title" id="mainTitle"><i class="fa-solid fa-fire"></i> Trending Now</h2>
+                <div class="song-grid" id="mainGrid"></div>
+            </div>
+
+            <!-- Favorites Section -->
+            <div id="favsSection" class="themes-section">
+                <h2 class="section-title"><i class="fa-solid fa-heart"></i> Your Favorites</h2>
+                <div class="song-grid" id="favsGrid"></div>
+            </div>
+
+            <!-- Themes Section -->
+            <div id="themesSection" class="themes-section">
+                <h2 class="section-title"><i class="fa-solid fa-wand-magic-sparkles"></i> Select Premium Theme</h2>
+                <div class="theme-grid" id="themeGrid"></div>
+            </div>
+
+            <!-- FX Section -->
+            <div id="fxSection" class="fx-section">
+                <div class="fx-card">
+                    <h2 style="color:var(--primary); margin-bottom:20px;"><i class="fa-solid fa-sliders"></i> Audio Enhancer</h2>
+                    <label>Extreme Bass Boost (<span id="bassLbl">0</span>dB)</label>
+                    <input type="range" class="fx-slider" id="bassSld" min="0" max="30" value="0" oninput="updateFX()">
+                    
+                    <label>Vocal Clarity (<span id="trebleLbl">0</span>dB)</label>
+                    <input type="range" class="fx-slider" id="trebleSld" min="-10" max="20" value="0" oninput="updateFX()">
+                    
+                    <button class="nav-item" style="width:100%; justify-content:center;" onclick="toggle8D()" id="btn8D">
+                        <i class="fa-solid fa-arrows-spin"></i> Enable 8D Surround
+                    </button>
+                </div>
+            </div>
+
+            <!-- About Section -->
+            <div id="aboutSection" class="about-section">
+                <h1>CILLOX Premium v4.0</h1>
+                <p>Welcome to the ultimate music destination. Experience high-fidelity sound with real-time 3D visualizers.</p>
+                <div class="active-users" id="userCounter">14,205</div>
+                <p>Total Active Premium Users</p>
+                <div style="margin-top:30px; color:var(--primary)">
+                    <i class="fa-solid fa-shield-halved"></i> Ad-Free Forever | <i class="fa-solid fa-bolt"></i> High Bitrate
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Player -->
+    <footer class="player">
+        <div class="player-info">
+            <img src="https://via.placeholder.com/60" id="pImg" class="player-img">
+            <div style="max-width:140px;">
+                <div class="card-title" id="pTitle">Select a song</div>
+                <div class="card-artist" id="pArtist">-</div>
+            </div>
+            <button class="player-like" id="pFavBtn" onclick="toggleFav()"><i class="fa-solid fa-heart"></i></button>
+        </div>
+
+        <div class="player-controls">
+            <div class="btn-group">
+                <button class="dl-btn" onclick="prev()"><i class="fa-solid fa-backward-step"></i></button>
+                <button class="play-btn" id="playBtn" onclick="togglePlay()"><i class="fa-solid fa-play"></i></button>
+                <button class="dl-btn" onclick="next()"><i class="fa-solid fa-forward-step"></i></button>
+            </div>
+            <div class="progress-box">
+                <span id="curTime">0:00</span>
+                <input type="range" class="main-progress" id="pBar" value="0" oninput="seek()">
+                <span id="durTime">0:00</span>
+            </div>
+        </div>
+
+        <div class="player-right">
+            <button class="dl-btn" title="Download" onclick="download()"><i class="fa-solid fa-circle-down"></i></button>
+            <i class="fa-solid fa-volume-high" style="font-size:12px; color:var(--text-muted)"></i>
+            <input type="range" class="fx-slider" style="width:80px; margin:0;" id="vBar" value="100" oninput="vol()">
+        </div>
+    </footer>
+
+    <div class="toast-container" id="toastBox"></div>
+
+    <script>
+        // === CONFIG & STATE ===
+        const API = "https://jiosavan-song-api.vercel.app/api/search/songs?query=";
+        let playlist = [], currIdx = -1, isPlaying = false;
+        let favorites = JSON.parse(localStorage.getItem('cillox_favs')) || [];
+        let recents = JSON.parse(localStorage.getItem('cillox_recent')) || [];
+
+        const audio = new Audio();
+        audio.crossOrigin = "anonymous";
+        let audioCtx, analyser, bassNode, trebleNode, pannerNode, is8D = false;
+
+        window.onload = () => {
+            initThemes();
+            renderRecents();
+            loadTrending();
+            startUserCounter();
+            setupAudioEvents();
+        };
+
+        // === NAVIGATION ===
+        function nav(id, idx) {
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.nav-item')[idx].classList.add('active');
+            
+            const sections = ['homeSection', 'favsSection', 'themesSection', 'fxSection', 'aboutSection'];
+            sections.forEach(s => document.getElementById(s).style.display = 'none');
+            
+            if(id === 'home') {
+                document.getElementById('homeSection').style.display = 'block';
+                loadTrending();
+            } else if(id === 'favs') {
+                document.getElementById('favsSection').style.display = 'block';
+                renderGrid('favsGrid', favorites);
+            } else {
+                document.getElementById(id + 'Section').style.display = 'block';
+            }
+        }
+
+        // === SEARCH & API ===
+        let timer;
+        function handleSearch(e) {
+            clearTimeout(timer);
+            const q = e.target.value;
+            if(e.key === 'Enter' || q.length > 2) {
+                timer = setTimeout(() => {
+                    nav('home', 0);
+                    document.getElementById('mainTitle').innerHTML = `<i class="fa-solid fa-search"></i> Results for "${q}"`;
+                    fetchSongs(q);
+                }, 500);
+            }
+        }
+
+        async function fetchSongs(q) {
+            document.getElementById('loader').style.display = 'block';
+            document.getElementById('mainGrid').innerHTML = '';
+            try {
+                const res = await fetch(API + encodeURIComponent(q));
+                const json = await res.json();
+                playlist = json.data.results.map(s => ({
+                    id: s.id, title: s.title || s.name, 
+                    artist: s.artists?.primary?.[0]?.name || "Artist",
+                    img: s.image[s.image.length-1].url, 
+                    url: s.downloadUrl[s.downloadUrl.length-1].url
+                }));
+                renderGrid('mainGrid', playlist);
+            } catch(e) { toast("Error fetching songs", "error"); }
+            document.getElementById('loader').style.display = 'none';
+        }
+
+        function loadTrending() { 
+            if(playlist.length === 0) fetchSongs("trending hits 2024"); 
+        }
+
+        // === RENDER GRIDS ===
+        function renderGrid(containerId, list) {
+            const grid = document.getElementById(containerId);
+            grid.innerHTML = list.length ? '' : '<p style="color:var(--text-muted); padding:20px;">Empty here...</p>';
+            
+            list.forEach((s, i) => {
+                const isFav = favorites.some(f => f.id === s.id);
+                const card = document.createElement('div');
+                card.className = 'song-card';
+                card.innerHTML = `
+                    <button class="fav-card-btn ${isFav?'active':''}" onclick="event.stopPropagation(); toggleFavById('${s.id}')">
+                        <i class="fa-solid fa-heart"></i>
+                    </button>
+                    <img src="${s.img}" class="card-img" onclick="playList(${i}, '${containerId}')">
+                    <div class="card-title">${s.title}</div>
+                    <div class="card-artist">${s.artist}</div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function renderRecents() {
+            const wrapper = document.getElementById('recentWrapper');
+            if(recents.length > 0) {
+                wrapper.style.display = 'block';
+                renderGrid('recentGrid', recents);
+            } else {
+                wrapper.style.display = 'none';
+            }
+        }
+
+        // === PLAYER LOGIC ===
+        function playList(i, gridId) {
+            let targetList = (gridId === 'recentGrid') ? recents : (gridId === 'favsGrid' ? favorites : playlist);
+            playSong(targetList[i]);
+        }
+
+        function playSong(song) {
+            initAudioCtx();
+            const idxInCurrent = playlist.findIndex(s => s.id === song.id);
+            if(idxInCurrent > -1) currIdx = idxInCurrent;
+
+            audio.src = song.url;
+            audio.play();
+            isPlaying = true;
+            
+            document.getElementById('pImg').src = song.img;
+            document.getElementById('pTitle').innerText = song.title;
+            document.getElementById('pArtist').innerText = song.artist;
+            document.getElementById('playBtn').innerHTML = '<i class="fa-solid fa-pause"></i>';
+            document.getElementById('pImg').classList.add('playing');
+
+            addToRecent(song);
+            checkFavBtn(song.id);
+            toast("Playing: " + song.title);
+        }
+
+        function addToRecent(song) {
+            recents = recents.filter(s => s.id !== song.id);
+            recents.unshift(song);
+            if(recents.length > 10) recents.pop();
+            localStorage.setItem('cillox_recent', JSON.stringify(recents));
+            renderRecents();
+        }
+
+        function togglePlay() {
+            if(!audio.src) return;
+            if(audio.paused) {
+                audio.play();
+                isPlaying = true;
+                document.getElementById('playBtn').innerHTML = '<i class="fa-solid fa-pause"></i>';
+                document.getElementById('pImg').classList.add('playing');
+            } else {
+                audio.pause();
+                isPlaying = false;
+                document.getElementById('playBtn').innerHTML = '<i class="fa-solid fa-play"></i>';
+                document.getElementById('pImg').classList.remove('playing');
+            }
+        }
+
+        function next() { if(playlist.length) playSong(playlist[(currIdx + 1) % playlist.length]); }
+        function prev() { if(playlist.length) playSong(playlist[currIdx === 0 ? playlist.length - 1 : currIdx - 1]); }
+        
+        function setupAudioEvents() {
+            audio.ontimeupdate = () => {
+                if(audio.duration) {
+                    document.getElementById('pBar').value = (audio.currentTime / audio.duration) * 100;
+                    document.getElementById('curTime').innerText = fmtTime(audio.currentTime);
+                    document.getElementById('durTime').innerText = fmtTime(audio.duration);
+                }
+            };
+            audio.onended = next;
+        }
+
+        function seek() { audio.currentTime = (document.getElementById('pBar').value / 100) * audio.duration; }
+        function vol() { audio.volume = document.getElementById('vBar').value / 100; }
+        function fmtTime(s) { return Math.floor(s/60) + ":" + Math.floor(s%60).toString().padStart(2,'0'); }
+
+        // === FAVORITES FIX ===
+        function toggleFav() {
+            if(currIdx === -1 && !audio.src) return;
+            const song = playlist[currIdx] || recents.find(r => r.url === audio.src) || favorites.find(f => f.url === audio.src);
+            if(song) toggleFavById(song.id);
+        }
+
+        function toggleFavById(id) {
+            const song = playlist.find(s => s.id === id) || recents.find(s => s.id === id) || favorites.find(s => s.id === id);
+            const idx = favorites.findIndex(f => f.id === id);
+            if(idx > -1) {
+                favorites.splice(idx, 1);
+                toast("Removed from Favorites");
+            } else {
+                favorites.push(song);
+                toast("Added to Favorites");
+            }
+            localStorage.setItem('cillox_favs', JSON.stringify(favorites));
+            
+            // Re-render current grids to update hearts
+            renderGrid('mainGrid', playlist);
+            renderRecents();
+            if(document.getElementById('favsSection').style.display === 'block') renderGrid('favsGrid', favorites);
+            if(audio.src) checkFavBtn(id);
+        }
+
+        function checkFavBtn(id) {
+            const isFav = favorites.some(f => f.id === id);
+            document.getElementById('pFavBtn').classList.toggle('active', isFav);
+        }
+
+        // === 1-CLICK DOWNLOAD ===
+        async function download() {
+            if(!audio.src) return toast("Play a song first");
+            const song = playlist[currIdx] || recents.find(r => r.url === audio.src) || favorites.find(f => f.url === audio.src);
+            toast("Starting download...");
+            try {
+                const response = await fetch(song.url);
+                const blob = await response.blob();
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(blob);
+                link.download = `${song.title} - ${song.artist}.mp3`;
+                link.click();
+                toast("Download Complete");
+            } catch(e) {
+                window.open(song.url, '_blank');
+                toast("Download Started (Fallback)");
+            }
+        }
+
+        // === AUDIO FX ===
+        function initAudioCtx() {
+            if(audioCtx) return;
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            analyser = audioCtx.createAnalyser();
+            bassNode = audioCtx.createBiquadFilter(); bassNode.type = "lowshelf"; bassNode.frequency.value = 150;
+            trebleNode = audioCtx.createBiquadFilter(); trebleNode.type = "highshelf"; trebleNode.frequency.value = 3000;
+            pannerNode = audioCtx.createStereoPanner();
+            const src = audioCtx.createMediaElementSource(audio);
+            src.connect(bassNode).connect(trebleNode).connect(pannerNode).connect(analyser).connect(audioCtx.destination);
+            draw3D();
+        }
+
+        function updateFX() {
+            if(!audioCtx) return;
+            const b = document.getElementById('bassSld').value;
+            const t = document.getElementById('trebleSld').value;
+            bassNode.gain.value = b; trebleNode.gain.value = t;
+            document.getElementById('bassLbl').innerText = b;
+            document.getElementById('trebleLbl').innerText = t;
+        }
+
+        function toggle8D() {
+            is8D = !is8D;
+            document.getElementById('btn8D').classList.toggle('active', is8D);
+            if(is8D) loop8D(); else pannerNode.pan.value = 0;
+        }
+
+        let pan = 0, dir = 1;
+        function loop8D() {
+            if(!is8D) return;
+            pan += 0.005 * dir;
+            if(Math.abs(pan) >= 1) dir *= -1;
+            pannerNode.pan.value = pan;
+            requestAnimationFrame(loop8D);
+        }
+
+        // === 3D VISUALIZER ===
+        const canvas = document.getElementById('visualizerCanvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+        let particles = Array.from({length:100}, () => ({x:Math.random()*canvas.width, y:Math.random()*canvas.height, z:Math.random()*1000}));
+
+        function draw3D() {
+            requestAnimationFrame(draw3D);
+            const data = new Uint8Array(analyser.frequencyBinCount);
+            analyser.getByteFrequencyData(data);
+            const bass = data[0] / 2;
+
+            ctx.fillStyle = "rgba(2,2,5,0.2)"; ctx.fillRect(0,0,canvas.width,canvas.height);
+            particles.forEach(p => {
+                p.z -= (bass/15 + 2);
+                if(p.z <= 1) p.z = 1000;
+                const perspective = 300 / p.z;
+                const x = canvas.width/2 + (p.x - canvas.width/2) * perspective;
+                const y = canvas.height/2 + (p.y - canvas.height/2) * perspective;
+                ctx.fillStyle = `hsl(${bass + 180}, 100%, 70%)`;
+                ctx.beginPath(); ctx.arc(x,y, Math.max(0.1, perspective*2), 0, Math.PI*2); ctx.fill();
+            });
+        }
+
+        // === THEMES ENGINE ===
+        const themeNames = ["Midnight Cyber","Galaxy Dream","Crimson Night","Emerald Flow","Luxury Gold","Electric Blue","Deep Sea","Solar Flare","Matrix Void","Rose Petal","Aurora Sky","Vaporwave","Arctic Ice","Volcano Ash","Royal Velvet","Toxic Glow","Sunset Beach","Forest Mist","Static Glitch","Golden Hour"];
+        function initThemes() {
+            const grid = document.getElementById('themeGrid');
+            themeNames.forEach((name, i) => {
+                const h = i * 45;
+                const card = document.createElement('div');
+                card.className = 'theme-card';
+                card.onclick = () => applyTheme(h, name);
+                card.innerHTML = `
+                    <div class="theme-preview" style="background:linear-gradient(45deg, hsl(${h},80%,10%), hsl(${h+40},80%,20%))"></div>
+                    <div style="font-size:12px; color:white;">${name}</div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function applyTheme(h, name) {
+            document.getElementById('visualizerCanvas').style.opacity = '0';
+            const base = document.getElementById('bg-base');
+            const anim = document.getElementById('bg-animation-layer');
+            base.style.opacity = '1'; anim.style.opacity = '1';
+            
+            const root = document.documentElement;
+            root.style.setProperty('--primary', `hsl(${h}, 100%, 60%)`);
+            root.style.setProperty('--secondary', `hsl(${h+60}, 100%, 60%)`);
+            root.style.setProperty('--bg-1', `hsl(${h}, 80%, 8%)`);
+            root.style.setProperty('--bg-2', `hsl(${h+30}, 80%, 12%)`);
+            
+            anim.className = (h % 90 === 0) ? 'anim-stars' : 'anim-gradient';
+            toast("Applied Theme: " + name);
+        }
+
+        // === MISC ===
+        function startUserCounter() {
+            let count = 1;
+            setInterval(() => {
+                count += Math.floor(Math.random() * 5);
+                document.getElementById('userCounter').innerText = count.toLocaleString();
+            }, 3000);
+        }
+
+        function toast(msg) {
+            const b = document.getElementById('toastBox');
+            const t = document.createElement('div');
+            t.className = 'toast show';
+            t.innerText = msg;
+            b.appendChild(t);
+            setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 400); }, 3000);
+        }
+    </script>
+</body>
+</html>
